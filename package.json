@@ -1,0 +1,16 @@
+{
+  "name": "kbs-weekly-weather",
+  "version": "1.0.0",
+  "description": "기상청 단기예보 주간 날씨 웹앱",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

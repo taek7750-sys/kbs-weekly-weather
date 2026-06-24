@@ -1,0 +1,5 @@
+node_modules/
+weather-remotion/node_modules/
+weather-remotion/out/
+.env
+*.log

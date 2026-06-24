@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>주간 날씨</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;700;900&display=swap" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #06101f;
+      font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 16px;
+      gap: 18px;
+    }
+
+    /* ── Weather Board ── */
+    .board {
+      width: min(960px, 100%);
+      background: #0c1d47;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    .board-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 11px 22px;
+      background: linear-gradient(90deg, #153070 0%, #0c2253 55%, #0c1d47 100%);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .kbs-badge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: #1749a8;
+      padding: 4px 7px;
+      border-radius: 2px;
+      line-height: 1.25;
+      flex-shrink: 0;
+    }
+    .kbs-badge .kl { font-size: 14px; font-weight: 900; color: #fff; letter-spacing: 0.5px; }
+    .kbs-badge .ks { font-size: 8px; font-weight: 400; color: rgba(255,255,255,0.7); letter-spacing: 2px; }
+
+    .board-title {
+      font-size: 26px;
+      font-weight: 900;
+      color: #fff;
+      letter-spacing: 2.5px;
+    }
+
+    .board-month {
+      font-size: 15px;
+      font-weight: 400;
+      color: rgba(255,255,255,0.55);
+      letter-spacing: 0.5px;
+      margin-left: 2px;
+    }
+
+    .board-loc-wrap {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #city-select {
+      appearance: none;
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.2);
+      color: rgba(255,255,255,0.7);
+      font-family: inherit;
+      font-size: 13px;
+      padding: 3px 8px;
+      border-radius: 3px;
+      cursor: pointer;
+      letter-spacing: 0.3px;
+    }
+    #city-select option { background: #0c1d47; color: #fff; }
+
+    .board-unit { font-size: 13px; color: rgba(255,255,255,0.4); }
+
+    /* ── Cards Row ── */
+    .cards-row {
+      display: flex;
+      padding: 14px 10px 20px;
+      gap: 7px;
+    }
+
+    /* ── Individual Card ── */
+    .day-card {
+      flex: 1;
+      background: rgba(255,255,255,0.03);
+      border-top: 2px solid rgba(255,255,255,0.1);
+      padding: 14px 4px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+
+      /* Start hidden for animation */
+      opacity: 0;
+      transform: translateY(24px);
+      will-change: opacity, transform;
+    }
+
+    .day-card.entered {
+      animation: card-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes card-in {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .c-date {
+      font-size: 36px;
+      font-weight: 900;
+      line-height: 1;
+      color: #fff;
+    }
+    .c-date.sun { color: #ff6b8a; }
+    .c-date.sat { color: #5bbff5; }
+
+    .c-dow {
+      font-size: 11px;
+      font-weight: 300;
+      color: rgba(255,255,255,0.38);
+      letter-spacing: 1px;
+      margin-top: 4px;
+      margin-bottom: 6px;
+    }
+
+    .c-icon {
+      width: 58px;
+      height: 58px;
+      margin-bottom: 6px;
+    }
+
+    .c-high {
+      font-size: 26px;
+      font-weight: 700;
+      color: #f59e0b;
+      line-height: 1.2;
+      margin-top: 4px;
+    }
+
+    .c-low {
+      font-size: 18px;
+      font-weight: 300;
+      color: rgba(255,255,255,0.72);
+      line-height: 1.2;
+      margin-top: 2px;
+    }
+
+    .c-bar-bg {
+      width: 84%;
+      height: 5px;
+      background: rgba(255,255,255,0.07);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .c-bar {
+      height: 100%;
+      border-radius: 3px;
+      width: 0%;
+      background: linear-gradient(90deg, #5bbff5, #f59e0b);
+      transition: none;
+    }
+
+    .c-bar.fill {
+      transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Estimated (beyond API coverage) — subtle visual cue */
+    .day-card.estimated {
+      border-top-style: dashed;
+      border-top-color: rgba(255,255,255,0.06);
+    }
+    .day-card.estimated.entered {
+      animation: card-in-est 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes card-in-est {
+      to { opacity: 0.75; transform: translateY(0); }
+    }
+
+    /* Loading / error state */
+    .msg {
+      padding: 52px;
+      text-align: center;
+      color: rgba(255,255,255,0.22);
+      font-size: 13px;
+      letter-spacing: 1px;
+      width: 100%;
+    }
+
+    /* ── Controls ── */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn {
+      font-family: inherit;
+      font-size: 13px;
+      color: #fff;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.13);
+      border-radius: 5px;
+      padding: 7px 14px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+    .btn:hover:not(:disabled) { background: rgba(255,255,255,0.12); }
+    .btn:disabled { opacity: 0.32; cursor: not-allowed; }
+    .btn.primary { background: #1b3ea6; border-color: #2557d6; }
+    .btn.primary:hover:not(:disabled) { background: #2557d6; }
+    select.btn { appearance: auto; cursor: pointer; }
+
+    .prog {
+      font-size: 12px;
+      color: rgba(255,255,255,0.35);
+      min-width: 160px;
+      text-align: left;
+    }
+
+    /* ── Attribution ── */
+    .attr {
+      font-size: 11px;
+      color: rgba(255,255,255,0.18);
+      letter-spacing: 0.5px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="board" id="board">
+  <div class="board-header">
+    <div class="kbs-badge">
+      <span class="kl">KBS</span>
+      <span class="ks">WEATHER</span>
+    </div>
+    <span class="board-title">주간 날씨</span>
+    <span class="board-month" id="board-month"></span>
+    <div class="board-loc-wrap">
+      <select id="city-select" onchange="onCityChange()">
+        <option value="37.5665,126.9780">서울</option>
+        <option value="35.1796,129.0756">부산</option>
+        <option value="35.8714,128.6014">대구</option>
+        <option value="37.4563,126.7052">인천</option>
+        <option value="35.1595,126.8526">광주</option>
+        <option value="36.3504,127.3845">대전</option>
+        <option value="35.5384,129.3114">울산</option>
+        <option value="33.4996,126.5312">제주</option>
+      </select>
+      <span class="board-unit">°C</span>
+    </div>
+  </div>
+  <div class="cards-row" id="cards-row">
+    <div class="msg">날씨 데이터를 불러오는 중…</div>
+  </div>
+</div>
+
+<div class="controls">
+  <button class="btn" onclick="replayAnim()">▶ 다시 재생</button>
+  <select class="btn" id="sel-res">
+    <option value="1280x720">1280 × 720 (HD)</option>
+    <option value="1920x1080">1920 × 1080 (FHD)</option>
+    <option value="960x540">960 × 540</option>
+  </select>
+  <select class="btn" id="sel-fps">
+    <option value="30">30 fps</option>
+    <option value="60">60 fps</option>
+  </select>
+  <button class="btn primary" id="export-btn" onclick="startExport()">⬇ MP4 내보내기</button>
+  <span class="prog" id="prog"></span>
+</div>
+
+<span class="attr">기상청 단기예보 데이터 &nbsp;·&nbsp; 공공데이터포털</span>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+  SCRIPT
+══════════════════════════════════════════════════════════════════════ -->
+<script type="module">
+
+// ─────────────────────────────────────────────
+//  CONSTANTS
+// ─────────────────────────────────────────────
+
+const DOW_KO  = ['일','월','화','수','목','금','토'];
+const STAGGER = 130;   // ms between cards
+const ENTER   = 550;   // card enter animation duration
+const BAR_DLY = 350;   // bar fill delay after card appears
+
+const CITY_NAMES = {
+  '37.5665,126.9780': '서울',
+  '35.1796,129.0756': '부산',
+  '35.8714,128.6014': '대구',
+  '37.4563,126.7052': '인천',
+  '35.1595,126.8526': '광주',
+  '36.3504,127.3845': '대전',
+  '35.5384,129.3114': '울산',
+  '33.4996,126.5312': '제주',
+};
+
+// ─────────────────────────────────────────────
+//  WEATHER ICON GENERATION (SVG → Image)
+// ─────────────────────────────────────────────
+
+function sunRays(cx, cy, innerR, outerR) {
+  return Array.from({length: 8}, (_, i) => {
+    const a = (i * 45) * Math.PI / 180;
+    const x1 = (cx + Math.cos(a) * innerR).toFixed(1);
+    const y1 = (cy + Math.sin(a) * innerR).toFixed(1);
+    const x2 = (cx + Math.cos(a) * outerR).toFixed(1);
+    const y2 = (cy + Math.sin(a) * outerR).toFixed(1);
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
+      stroke="#fbbf24" stroke-width="2.8" stroke-linecap="round"/>`;
+  }).join('');
+}
+
+function cloudShape(cx, cy, s=1, color='#d8e8f8') {
+  return `
+    <ellipse cx="${cx-10*s}" cy="${cy+3*s}" rx="${9*s}" ry="${8*s}" fill="${color}"/>
+    <ellipse cx="${cx+2*s}"  cy="${cy-3*s}" rx="${11*s}" ry="${10*s}" fill="${color}"/>
+    <ellipse cx="${cx+13*s}" cy="${cy+3*s}" rx="${8*s}"  ry="${7*s}"  fill="${color}"/>
+    <rect x="${cx-18*s}" y="${cy+3*s}" width="${38*s}" height="${8*s}" fill="${color}"/>`;
+}
+
+function rainLines(cx, cy) {
+  return [[-10,0],[-1,5],[8,0],[-5,10]].map(([dx,dy]) =>
+    `<line x1="${cx+dx}" y1="${cy+dy}" x2="${cx+dx-4}" y2="${cy+dy+11}"
+      stroke="#60a5fa" stroke-width="2.4" stroke-linecap="round"/>`
+  ).join('');
+}
+
+function snowDots(cx, cy) {
+  return [[-10,4],[0,10],[10,4],[-5,15]].map(([dx,dy]) =>
+    `<circle cx="${cx+dx}" cy="${cy+dy}" r="2.6" fill="#bfdbfe"/>`
+  ).join('');
+}
+
+function makeSVGIcon(condition) {
+  const SUN = `<circle cx="32" cy="32" r="12" fill="#fbbf24"/>`;
+  let body = '';
+
+  switch (condition) {
+    case 'clear':
+      body = sunRays(32, 32, 17, 23) + SUN;
+      break;
+    case 'partly-cloudy':
+      body = `<g transform="translate(-6,-10) scale(0.82)">${sunRays(32,32,17,23)}${SUN}</g>
+              ${cloudShape(36, 36, 0.86)}`;
+      break;
+    case 'cloudy':
+      body = cloudShape(32, 32, 1.0);
+      break;
+    case 'rain':
+      body = cloudShape(32, 26, 0.9) + rainLines(32, 46);
+      break;
+    case 'snow':
+      body = cloudShape(32, 26, 0.9) + snowDots(32, 46);
+      break;
+    case 'sleet':
+      body = cloudShape(32, 26, 0.9)
+        + `<line x1="23" y1="46" x2="19" y2="57" stroke="#60a5fa" stroke-width="2.4" stroke-linecap="round"/>`
+        + `<line x1="38" y1="46" x2="34" y2="57" stroke="#60a5fa" stroke-width="2.4" stroke-linecap="round"/>`
+        + `<circle cx="30" cy="59" r="2.6" fill="#bfdbfe"/>`;
+      break;
+    default:
+      body = sunRays(32, 32, 17, 23) + SUN;
+  }
+
+  return `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"
+    width="64" height="64">${body}</svg>`;
+}
+
+const ALL_CONDITIONS = ['clear','partly-cloudy','cloudy','rain','snow','sleet'];
+const ICONS = {};
+
+async function preloadIcons() {
+  await Promise.all(ALL_CONDITIONS.map(c => new Promise(resolve => {
+    const img = new Image();
+    img.onload  = resolve;
+    img.onerror = resolve;
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(makeSVGIcon(c));
+    ICONS[c] = img;
+  })));
+}
+
+// ─────────────────────────────────────────────
+//  DATA  – fetch & parse
+// ─────────────────────────────────────────────
+
+function makeFallback() {
+  const kst = new Date(Date.now() + 9 * 3600 * 1000);
+  kst.setUTCHours(0, 0, 0, 0);
+
+  const templates = [
+    { high:29, low:19, condition:'partly-cloudy' },
+    { high:28, low:19, condition:'partly-cloudy' },
+    { high:29, low:18, condition:'clear' },
+    { high:29, low:19, condition:'clear' },
+    { high:30, low:20, condition:'partly-cloudy' },
+    { high:30, low:21, condition:'clear' },
+    { high:28, low:20, condition:'cloudy' },
+  ];
+
+  const pad = n => String(n).padStart(2, '0');
+  return templates.map((tmpl, i) => {
+    const d = new Date(kst.getTime() + i * 86_400_000);
+    const date = `${d.getUTCFullYear()}${pad(d.getUTCMonth()+1)}${pad(d.getUTCDate())}`;
+    return { date, dateNum: d.getUTCDate(), month: d.getUTCMonth()+1, dow: d.getUTCDay(), ...tmpl };
+  });
+}
+
+function parseAPIResponse(data) {
+  const items = data?.response?.body?.items?.item;
+  if (!Array.isArray(items) || !items.length) return null;
+
+  const map = new Map();
+  for (const it of items) {
+    const date = it.fcstDate;
+    if (!map.has(date)) map.set(date, { tmp:[], sky:[], pty:[], tmx:null, tmn:null });
+    const e = map.get(date);
+    switch (it.category) {
+      case 'TMP': e.tmp.push({ time: it.fcstTime, v: +it.fcstValue }); break;
+      case 'TMX': e.tmx = +it.fcstValue; break;
+      case 'TMN': e.tmn = +it.fcstValue; break;
+      case 'SKY': e.sky.push({ time: it.fcstTime, v: +it.fcstValue }); break;
+      case 'PTY': e.pty.push({ time: it.fcstTime, v: +it.fcstValue }); break;
+    }
+  }
+
+  const result = [];
+  for (const [date, e] of [...map.entries()].sort()) {
+    const high = e.tmx ?? (e.tmp.length ? Math.max(...e.tmp.map(x => x.v)) : null);
+    const low  = e.tmn ?? (e.tmp.length ? Math.min(...e.tmp.map(x => x.v)) : null);
+    if (high === null || low === null) continue;
+    // Skip dates with only a single forecast entry (incomplete stub from API boundary)
+    if (e.tmx === null && e.tmn === null && e.tmp.length < 4) continue;
+
+    const daytime = arr => arr.filter(x => x.time >= '0900' && x.time <= '1800');
+    const skyArr = daytime(e.sky).length ? daytime(e.sky) : e.sky;
+    const avgSky = skyArr.length
+      ? Math.round(skyArr.reduce((s, x) => s + x.v, 0) / skyArr.length) : 1;
+    const maxPty = e.pty.length ? Math.max(...e.pty.map(x => x.v)) : 0;
+
+    let condition;
+    if      (maxPty === 3)              condition = 'snow';
+    else if (maxPty === 2)              condition = 'sleet';
+    else if (maxPty === 1 || maxPty === 4) condition = 'rain';
+    else if (avgSky >= 4)               condition = 'cloudy';
+    else if (avgSky >= 3)               condition = 'partly-cloudy';
+    else                                condition = 'clear';
+
+    const yr = +date.slice(0,4), mo = +date.slice(4,6) - 1, dy = +date.slice(6,8);
+    const d = new Date(Date.UTC(yr, mo, dy));
+    result.push({ date, dateNum: dy, month: mo+1, dow: d.getUTCDay(), high: Math.round(high), low: Math.round(low), condition });
+  }
+
+  if (!result.length) return null;
+
+  // Pad up to 7 days with the last known condition (단기예보 is ~3 days max)
+  const pad = n => String(n).padStart(2, '0');
+  while (result.length < 7) {
+    const last = result[result.length - 1];
+    const [ly, lm, ld] = [+last.date.slice(0,4), +last.date.slice(4,6)-1, +last.date.slice(6,8)];
+    const next = new Date(Date.UTC(ly, lm, ld + 1));
+    const nextDate = `${next.getUTCFullYear()}${pad(next.getUTCMonth()+1)}${pad(next.getUTCDate())}`;
+    result.push({
+      date: nextDate,
+      dateNum: next.getUTCDate(),
+      month: next.getUTCMonth()+1,
+      dow: next.getUTCDay(),
+      high: last.high,
+      low: last.low,
+      condition: last.condition,
+      estimated: true,
+    });
+  }
+
+  return result.slice(0, 7);
+}
+
+async function loadWeather(lat, lon) {
+  try {
+    const resp = await fetch(`/api/weather?lat=${lat}&lon=${lon}`);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const data = await resp.json();
+    const parsed = parseAPIResponse(data);
+    if (!parsed) throw new Error('No usable data');
+    return parsed;
+  } catch (err) {
+    console.warn('[weather] Using fallback data:', err.message);
+    return makeFallback();
+  }
+}
+
+// ─────────────────────────────────────────────
+//  RENDER HTML CARDS
+// ─────────────────────────────────────────────
+
+let gDays = [];
+
+function updateMonthLabel(days) {
+  const el = document.getElementById('board-month');
+  if (!el || !days.length) return;
+  const months = [...new Set(days.map(d => d.month).filter(Boolean))];
+  el.textContent = months.length === 1
+    ? `${months[0]}월`
+    : `${months[0]}~${months[months.length - 1]}월`;
+}
+
+function renderCards(days) {
+  const container = document.getElementById('cards-row');
+  container.innerHTML = '';
+
+  days.forEach((day, i) => {
+    const dowClass = day.dow === 0 ? 'sun' : day.dow === 6 ? 'sat' : '';
+
+    const card = document.createElement('div');
+    card.className = `day-card${day.estimated ? ' estimated' : ''}`;
+    card.id = `card-${i}`;
+
+    // Icon on canvas for crispness
+    const iconCvs = document.createElement('canvas');
+    iconCvs.width = iconCvs.height = 58;
+    iconCvs.className = 'c-icon';
+    const ictx = iconCvs.getContext('2d');
+    const img = ICONS[day.condition] || ICONS['clear'];
+    if (img) ictx.drawImage(img, 0, 0, 58, 58);
+
+    card.insertAdjacentHTML('beforeend',
+      `<div class="c-date ${dowClass}">${day.dateNum}</div>
+       <div class="c-dow">${DOW_KO[day.dow]}요일</div>`
+    );
+    card.appendChild(iconCvs);
+    card.insertAdjacentHTML('beforeend',
+      `<div class="c-high">${day.high}°</div>
+       <div class="c-low">${day.low}°</div>
+       <div class="c-bar-bg"><div class="c-bar" id="bar-${i}"></div></div>`
+    );
+
+    container.appendChild(card);
+  });
+
+  updateMonthLabel(days);
+}
+
+// ─────────────────────────────────────────────
+//  ANIMATION
+// ─────────────────────────────────────────────
+
+function replayAnim() {
+  document.querySelectorAll('.day-card').forEach(c => {
+    c.classList.remove('entered');
+    void c.offsetWidth; // force reflow
+  });
+  document.querySelectorAll('.c-bar').forEach(b => {
+    b.classList.remove('fill');
+    b.style.width = '0%';
+  });
+
+  requestAnimationFrame(() => {
+    document.querySelectorAll('.day-card').forEach((card, i) => {
+      setTimeout(() => {
+        card.classList.add('entered');
+        const bar = document.getElementById(`bar-${i}`);
+        if (bar) setTimeout(() => {
+          bar.classList.add('fill');
+          bar.style.width = '100%';
+        }, ENTER + BAR_DLY);
+      }, i * STAGGER);
+    });
+  });
+}
+
+window.replayAnim = replayAnim;
+
+async function onCityChange() {
+  const sel = document.getElementById('city-select');
+  const [lat, lon] = sel.value.split(',').map(Number);
+  const cityName = CITY_NAMES[sel.value] || sel.value;
+
+  document.getElementById('cards-row').innerHTML = '<div class="msg">날씨 데이터를 불러오는 중…</div>';
+
+  gDays = await loadWeather(lat, lon);
+  renderCards(gDays);
+  replayAnim();
+}
+
+window.onCityChange = onCityChange;
+
+// ─────────────────────────────────────────────
+//  CANVAS DRAWING  (frame-accurate for MP4)
+// ─────────────────────────────────────────────
+
+function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
+function clamp(t, lo=0, hi=1) { return Math.max(lo, Math.min(hi, t)); }
+function animProg(t, start, dur) { return easeOut(clamp((t - start) / dur)); }
+
+/** Rounded-rect path helper */
+function rrPath(ctx, x, y, w, h, r) {
+  if (w <= 0 || h <= 0) return;
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/**
+ * Draw the entire weather board in a 960×540 reference space.
+ * Caller should set up ctx.scale(scale, scale) + ctx.translate(ox, oy) before calling.
+ * t: animation progress 0→1
+ */
+function drawBoard960(ctx, days, t) {
+  const W = 960, H = 540;
+
+  // Board background
+  ctx.fillStyle = '#0c1d47';
+  ctx.fillRect(0, 0, W, H);
+
+  // Header gradient
+  const hdrH = 64;
+  const g = ctx.createLinearGradient(0, 0, 580, 0);
+  g.addColorStop(0,   '#153070');
+  g.addColorStop(0.55,'#0c2253');
+  g.addColorStop(1,   '#0c1d47');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, hdrH);
+
+  // Header bottom line
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  ctx.fillRect(0, hdrH - 1, W, 1);
+
+  // KBS badge
+  ctx.fillStyle = '#1749a8';
+  ctx.fillRect(22, 14, 44, 36);
+  ctx.font = '900 14px "Noto Sans KR", sans-serif';
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText('KBS', 28, 18);
+  ctx.font = '8px "Noto Sans KR", sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ctx.fillText('WEATHER', 25, 35);
+
+  // Title
+  ctx.font = '900 27px "Noto Sans KR", sans-serif';
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('주간 날씨', 80, 32);
+
+  // Month label (from days data)
+  if (days.length) {
+    const months = [...new Set(days.map(d => d.month).filter(Boolean))];
+    const monthTxt = months.length === 1
+      ? `${months[0]}월`
+      : `${months[0]}~${months[months.length-1]}월`;
+    ctx.font = '15px "Noto Sans KR", sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.textAlign = 'left';
+    ctx.fillText(monthTxt, 232, 32);
+  }
+
+  // City name from dropdown
+  const sel = document.getElementById('city-select');
+  const cityName = CITY_NAMES[sel.value] || '서울';
+  ctx.font = '13px "Noto Sans KR", sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.textAlign = 'right';
+  ctx.fillText(cityName + ',  °C', W - 22, 32);
+
+  // ── Cards ──────────────────────────────────────
+  const n   = days.length;
+  const CX  = 10;
+  const CY  = hdrH + 14;   // 78
+  const GAP = 7;
+  const CW  = (W - CX * 2 - GAP * (n - 1)) / n;
+  const CH  = H - CY - 16; // ≈ 446
+
+  days.forEach((day, i) => {
+    const tStart = 0.04 + i * 0.085;
+    if (t < tStart) return;
+
+    const p = animProg(t, tStart, 0.18);
+    const bx = CX + i * (CW + GAP);
+    const by = CY;
+
+    ctx.save();
+    ctx.globalAlpha = day.estimated ? p * 0.85 : p;
+    ctx.translate(0, (1 - p) * 22);
+
+    // Card background
+    ctx.fillStyle = day.estimated ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.03)';
+    ctx.fillRect(bx, by, CW, CH);
+    // Top border
+    ctx.fillStyle = day.estimated ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.10)';
+    ctx.fillRect(bx, by, CW, 2);
+
+    // Date number
+    const dowColor = day.dow === 0 ? '#ff6b8a' : day.dow === 6 ? '#5bbff5' : '#fff';
+    ctx.font = '900 36px "Noto Sans KR", sans-serif';
+    ctx.fillStyle = dowColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(String(day.dateNum), bx + CW / 2, by + 22);
+
+    // Day of week
+    ctx.font = '300 12px "Noto Sans KR", sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.38)';
+    ctx.fillText(DOW_KO[day.dow] + '요일', bx + CW / 2, by + 72);
+
+    // Weather icon (56px)
+    const iconImg = ICONS[day.condition] || ICONS['clear'];
+    if (iconImg?.complete) {
+      const iconSz = 56;
+      ctx.drawImage(iconImg, bx + (CW - iconSz) / 2, by + 96, iconSz, iconSz);
+    }
+
+    // High temp
+    ctx.font = '700 27px "Noto Sans KR", sans-serif';
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillText(day.high + '°', bx + CW / 2, by + 164);
+
+    // Low temp
+    ctx.font = '300 18px "Noto Sans KR", sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    ctx.fillText(day.low + '°', bx + CW / 2, by + 204);
+
+    // Temp bar track
+    const barX = bx + CW * 0.10;
+    const barY = by + 242;
+    const barW = CW * 0.80;
+    const barH = 5;
+
+    rrPath(ctx, barX, barY, barW, barH, 3);
+    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+    ctx.fill();
+
+    // Bar fill
+    const barFillStart = tStart + 0.18;
+    const bf = animProg(t, barFillStart, 0.20);
+    if (bf > 0.005) {
+      const fg = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+      fg.addColorStop(0, '#5bbff5');
+      fg.addColorStop(1, '#f59e0b');
+      ctx.fillStyle = fg;
+      rrPath(ctx, barX, barY, barW * bf, barH, 3);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  });
+}
+
+/**
+ * Draw a full export frame at resolution W×H.
+ * Reference board is 960×540; scales uniformly to fill exactly (both are 16:9).
+ */
+function drawExportFrame(ctx, W, H, days, t) {
+  const scale = W / 960; // since 960:540 == W:H for all offered resolutions
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.scale(scale, scale);
+  drawBoard960(ctx, days, t);
+  ctx.restore();
+}
+
+// ─────────────────────────────────────────────
+//  MP4 EXPORT  (WebCodecs + mp4-muxer)
+// ─────────────────────────────────────────────
+
+async function startExport() {
+  if (!('VideoEncoder' in window)) {
+    alert('이 브라우저는 WebCodecs를 지원하지 않습니다.\nChrome 94 이상이 필요합니다.');
+    return;
+  }
+
+  const [W, H] = document.getElementById('sel-res').value.split('x').map(Number);
+  const fps    = parseInt(document.getElementById('sel-fps').value, 10);
+  const exportBtn = document.getElementById('export-btn');
+  const prog      = document.getElementById('prog');
+
+  exportBtn.disabled = true;
+  prog.textContent = 'mp4-muxer 로드 중…';
+
+  // Dynamic import from CDN
+  let Muxer, ArrayBufferTarget;
+  try {
+    ({ Muxer, ArrayBufferTarget } = await import('https://esm.sh/mp4-muxer@5'));
+  } catch (e) {
+    prog.textContent = '오류: ' + e.message;
+    exportBtn.disabled = false;
+    return;
+  }
+
+  // Check codec support
+  const codecCheck = await VideoEncoder.isConfigSupported({
+    codec: 'avc1.42001f', width: W, height: H, bitrate: 5_000_000, framerate: fps,
+  }).catch(() => ({ supported: false }));
+
+  if (!codecCheck.supported) {
+    prog.textContent = 'H.264를 지원하지 않는 환경입니다';
+    exportBtn.disabled = false;
+    return;
+  }
+
+  const ANIM_SEC   = 4.5;  // animation runs for 4 s, holds 0.5 s
+  const TOTAL_FRAMES = Math.ceil(ANIM_SEC * fps);
+
+  const target = new ArrayBufferTarget();
+  const muxer  = new Muxer({
+    target,
+    video: { codec: 'avc', width: W, height: H },
+    fastStart: 'in-memory',
+  });
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  const encoder = new VideoEncoder({
+    output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+    error:  err => { console.error(err); prog.textContent = '인코딩 오류: ' + err.message; },
+  });
+
+  encoder.configure({
+    codec: 'avc1.42001f',
+    width: W, height: H,
+    bitrate: 5_000_000,
+    framerate: fps,
+    hardwareAcceleration: 'prefer-hardware',
+  });
+
+  await document.fonts.ready;
+  prog.textContent = '인코딩 중… 0%';
+
+  for (let f = 0; f < TOTAL_FRAMES; f++) {
+    // t: 0→1 over the first 4 s of ANIM_SEC
+    const t = Math.min(f / (fps * 4.0), 1.0);
+
+    drawExportFrame(ctx, W, H, gDays, t);
+
+    const vf = new VideoFrame(canvas, {
+      timestamp: Math.round(f * (1_000_000 / fps)),
+      duration:  Math.round(1_000_000 / fps),
+    });
+    encoder.encode(vf, { keyFrame: f % fps === 0 });
+    vf.close();
+
+    if (f % 12 === 0) {
+      prog.textContent = `인코딩 중… ${Math.round((f / TOTAL_FRAMES) * 100)}%`;
+      await new Promise(r => setTimeout(r, 0)); // yield to prevent UI freeze
+    }
+  }
+
+  await encoder.flush();
+  muxer.finalize();
+
+  const blob = new Blob([target.buffer], { type: 'video/mp4' });
+  const url  = URL.createObjectURL(blob);
+  const a    = Object.assign(document.createElement('a'), {
+    href: url,
+    download: `주간날씨_${W}x${H}_${fps}fps.mp4`,
+  });
+  a.click();
+  URL.revokeObjectURL(url);
+
+  prog.textContent = '✓ 다운로드 완료';
+  exportBtn.disabled = false;
+  setTimeout(() => { prog.textContent = ''; }, 4000);
+}
+
+window.startExport = startExport;
+
+// ─────────────────────────────────────────────
+//  INIT
+// ─────────────────────────────────────────────
+
+(async () => {
+  await preloadIcons();
+  gDays = await loadWeather(37.5665, 126.978);
+  renderCards(gDays);
+  requestAnimationFrame(() => replayAnim());
+})();
+
+</script>
+</body>
+</html>

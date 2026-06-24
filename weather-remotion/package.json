@@ -1,0 +1,21 @@
+{
+  "name": "weather-remotion",
+  "version": "1.0.0",
+  "description": "기상청 주간 날씨 Remotion 애니메이션",
+  "scripts": {
+    "start": "remotion studio src/index.ts --port 3002",
+    "render": "remotion render src/index.ts WeatherAnimation --output out/weather.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.0",
+    "@remotion/google-fonts": "^4.0.0",
+    "remotion": "^4.0.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
+    "typescript": "^5.0.0"
+  }
+}
